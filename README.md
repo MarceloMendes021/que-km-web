@@ -7,6 +7,7 @@ App mobile-first para motoristas de aplicativo saberem, no fim do dia, se a jorn
 [Abrir o App](https://que-km-web.vercel.app) · [Repositório da API](https://github.com/MarceloMendes021/que-km-api) · [Reportar Bug](https://github.com/MarceloMendes021/que-km-web/issues)
 
 ![Deploy](https://img.shields.io/badge/deploy-vercel-black?style=flat-square&logo=vercel)
+![Web CI](https://github.com/MarceloMendes021/que-km-web/actions/workflows/ci.yml/badge.svg?branch=develop)
 ![TypeScript](https://img.shields.io/badge/typescript-5.9-007ACC?style=flat-square&logo=typescript)
 ![React](https://img.shields.io/badge/react-19-61DAFB?style=flat-square&logo=react&logoColor=black)
 
@@ -259,7 +260,12 @@ Para funcionar completamente, a API precisa estar rodando em paralelo. Veja as i
 npm run build     # Build de produção (tsc + vite build)
 npm run preview   # Visualiza a build localmente antes do deploy
 npm run lint      # Roda o ESLint
+npm test          # Executa os testes automatizados
 ```
+
+A suíte atual cobre rotas inexistentes (404) e a recuperação de falhas inesperadas ao renderizar páginas.
+
+O workflow público **Web CI** executa `npm ci`, `npm test`, `npm run lint` e `npm run build` em cada push para `develop` e Pull Request para `main`.
 
 ---
 
