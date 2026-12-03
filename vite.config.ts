@@ -35,6 +35,9 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    emptyOutDir: true,
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
