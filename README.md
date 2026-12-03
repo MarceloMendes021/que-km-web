@@ -54,6 +54,7 @@ Funciona como PWA instalável, orientação retrato, sem precisar de loja de app
 - Lança ganhos separados por plataforma (Uber, 99, particular)
 - Registra despesas por categoria e forma de pagamento
 - Calcula valor ganho por KM rodado com avaliação da corrida
+- Permite editar e excluir jornadas pelo histórico, com confirmação para exclusão
 - Histórico de jornadas navegável por mês
 - Insights financeiros mensais com gráficos
 - Perfil com configuração de metas e veículo
@@ -197,7 +198,7 @@ src/
 
 Antes de rodar o projeto, você precisa ter:
 
-- [Node.js](https://nodejs.org) v18 ou superior
+- [Node.js](https://nodejs.org) v22 (versão usada no CI)
 - [npm](https://npmjs.com) (já vem com o Node)
 - A API (`que-km-api`) rodando localmente ou acessível via URL
 - Uma conta no [Clerk](https://clerk.com) com um aplicativo criado
@@ -263,9 +264,9 @@ npm run lint      # Roda o ESLint
 npm test          # Executa os testes automatizados
 ```
 
-A suíte atual cobre rotas inexistentes (404) e a recuperação de falhas inesperadas ao renderizar páginas.
+A suíte automatizada cobre validações de jornadas, recuperação de operações após falhas de rede, repetição segura de criação de despesas, estados de erro das páginas e rotas inexistentes. Execute `npm test` localmente para ver o resultado detalhado.
 
-O workflow público **Web CI** executa `npm ci`, `npm test`, `npm run lint` e `npm run build` em cada push para `develop` e Pull Request para `main`.
+O workflow público **Web CI** executa `npm ci`, `npm test`, `npm run lint` e `npm run build` em cada push para `develop` e Pull Request para `main`. O selo **Web CI** no início deste README mostra o estado mais recente da branch; os resultados e a saída de cada teste ficam disponíveis em **Actions → Web CI** no GitHub.
 
 ---
 
