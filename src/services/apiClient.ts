@@ -1,5 +1,32 @@
 import axios from "axios";
 
+export interface ProblemDetails {
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  instance: string;
+  errors?: Array<{ field: string; message: string }>;
+}
+
+export function getProblemDetail(error: unknown): string | undefined {
+  return axios.isAxiosError<ProblemDetails>(error) ? error.response?.data?.detail : undefined;
+}
+
+export function isTransientRequestError(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false;
+
+  const status = error.response?.status;
+  if (status === undefined) {
+    return Boolean(error.request)
+      || error.code === "ERR_NETWORK"
+      || error.code === "ECONNABORTED"
+      || error.code === "ETIMEDOUT";
+  }
+
+  return status === 408 || status === 429 || status >= 500;
+}
+
 declare global {
   interface Window {
     Clerk?: {

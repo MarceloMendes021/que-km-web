@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,8 @@ import { DatePicker } from "@/shared/components/DatePicker";
 import { useCurrencyInput } from "@/shared/hooks/useCurrencyInput";
 import { CATEGORY_CONFIG, PAYMENT_METHOD_CONFIG, type ExpenseCategory, type PaymentMethod } from "@/services/expensesService";
 import { addExpense } from "@/services/expensesService";
+import { getProblemDetail, isTransientRequestError } from "@/services/apiClient";
+import { InlineRequestError } from "@/shared/components/InlineRequestError";
 
 type Props = {
   open: boolean;
@@ -29,8 +31,15 @@ export function ExpenseSheet({ open, onClose }: Props) {
   const { displayValue, rawValue, handleChange } = useCurrencyInput();
 
   const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: ({ data, idempotencyKey }: { data: Parameters<typeof addExpense>[0]; idempotencyKey: string }) => addExpense(data, idempotencyKey),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["expenses"] });
+      handleClose();
+    },
+  });
 
-  async function handleSubmit() {
+  function handleSubmit() {
     const newErrors: Record<string, string> = {};
 
     if (!category) newErrors.category = "Selecione uma categoria";
@@ -45,20 +54,20 @@ export function ExpenseSheet({ open, onClose }: Props) {
       return;
     }
 
-    await addExpense({
-      category: category as ExpenseCategory,
-      amount: parseFloat(rawValue),
-      description,
-      date,
-      paymentMethod: paymentMethod as PaymentMethod,
+    mutation.mutate({
+      data: {
+        category: category as ExpenseCategory,
+        amount: parseFloat(rawValue),
+        description,
+        date,
+        paymentMethod: paymentMethod as PaymentMethod,
+      },
+      idempotencyKey: window.crypto.randomUUID(),
     });
-
-    await queryClient.invalidateQueries({ queryKey: ["expenses"] });
-
-    handleClose();
   }
 
   function handleClose() {
+    mutation.reset();
     setCategory("");
     setDescription("");
     setDate(todayAsInputValue());
@@ -80,11 +89,18 @@ export function ExpenseSheet({ open, onClose }: Props) {
         </SheetHeader>
 
         <div className="space-y-4">
+          {isTransientRequestError(mutation.error) && (
+            <InlineRequestError message="Não foi possível salvar a despesa. Verifique sua conexão e tente novamente." onRetry={() => mutation.mutate(mutation.variables!)} isRetrying={mutation.isPending} />
+          )}
+          {mutation.isError && !isTransientRequestError(mutation.error) && getProblemDetail(mutation.error) && (
+            <p role="alert" className="text-sm text-(--danger)">{getProblemDetail(mutation.error)}</p>
+          )}
           <div className="flex flex-col gap-1">
             <label className="text-sm text-(--text-secondary)">Categoria</label>
             <select
               value={category}
               onChange={(e) => {
+                mutation.reset();
                 setCategory(e.target.value as ExpenseCategory);
                 setErrors((prev) => ({ ...prev, category: "" }));
               }}
@@ -108,6 +124,7 @@ export function ExpenseSheet({ open, onClose }: Props) {
               placeholder="R$ 0,00"
               value={displayValue}
               onChange={(e) => {
+                mutation.reset();
                 handleChange(e.target.value);
                 setErrors((prev) => ({ ...prev, amount: "" }));
               }}
@@ -123,7 +140,10 @@ export function ExpenseSheet({ open, onClose }: Props) {
               type="text"
               placeholder="Ex: Posto Shell"
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => {
+                mutation.reset();
+                setDescription(e.target.value);
+              }}
               className={`h-12 w-full rounded-md border border-(--border) px-4 bg-(--surface) text-sm text-(--text-primary) outline-none focus:border-(--primary) transition-colors`}
             />
           </div>
@@ -133,6 +153,7 @@ export function ExpenseSheet({ open, onClose }: Props) {
             <DatePicker
               value={date}
               onChange={(val) => {
+                mutation.reset();
                 setDate(val);
                 setErrors((prev) => ({ ...prev, date: "" }));
               }}
@@ -145,6 +166,7 @@ export function ExpenseSheet({ open, onClose }: Props) {
             <select
               value={paymentMethod}
               onChange={(e) => {
+                mutation.reset();
                 setPaymentMethod(e.target.value as PaymentMethod);
                 setErrors((prev) => ({ ...prev, paymentMethod: "" }));
               }}
@@ -160,8 +182,8 @@ export function ExpenseSheet({ open, onClose }: Props) {
             {errors.paymentMethod && <p className="text-xs text-(--danger)">{errors.paymentMethod}</p>}
           </div>
 
-          <Button onClick={handleSubmit} className="w-full h-12 rounded-xl bg-(--primary) text-sm font-semibold text-white hover:bg-(--primary)/90">
-            Salvar despesa
+          <Button onClick={handleSubmit} disabled={mutation.isPending} className="w-full h-12 rounded-xl bg-(--primary) text-sm font-semibold text-white hover:bg-(--primary)/90">
+            {mutation.isPending ? "Salvando..." : "Salvar despesa"}
           </Button>
         </div>
       </SheetContent>

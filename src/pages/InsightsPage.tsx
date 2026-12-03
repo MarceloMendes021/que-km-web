@@ -8,18 +8,40 @@ import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { useQuery } from "@tanstack/react-query";
 import { getMonthlyInsights } from "@/services/insightsService";
 import { getCurrentMonthParam } from "@/shared/utils/getCurrentMonth";
+import { isTransientRequestError } from "@/services/apiClient";
+import { InlineRequestError } from "@/shared/components/InlineRequestError";
 
 const DONUT_COLORS = ["#00e676", "#ff453a"];
 const BAR_COLORS = ["#CCCCCC", "#F5A623", "#a78bfa"];
 
 export function InsightsPage() {
   const navigate = useNavigate();
-  const { data } = useQuery({
+  const insightsQuery = useQuery({
     queryKey: ["insights"],
     queryFn: () => getMonthlyInsights(getCurrentMonthParam()),
   });
+  const { data } = insightsQuery;
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <main className="min-h-dvh bg-(--background) pt-24 pb-28 text-(--text-primary)">
+        <AppHeader />
+        <PageHeader title="Insights" subtitle="Veja como seu mês está evoluindo" icon={<BarChart2 size={28} />} showBackButton={false} />
+        <section className="mt-4 px-4">
+          {isTransientRequestError(insightsQuery.error) ? (
+            <InlineRequestError
+              message="Não foi possível carregar os insights. Verifique sua conexão e tente novamente."
+              onRetry={() => void insightsQuery.refetch()}
+              isRetrying={insightsQuery.isFetching}
+            />
+          ) : insightsQuery.isError ? (
+            <p role="alert" className="text-sm text-(--danger)">Não foi possível carregar os insights.</p>
+          ) : null}
+        </section>
+        <BottomTabBar />
+      </main>
+    );
+  }
 
   const donutData = [
     { name: "Lucro", value: data.netProfit },

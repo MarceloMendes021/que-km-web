@@ -7,8 +7,10 @@ export async function getExpenses(month: string) {
   return response.data;
 }
 
-export async function addExpense(data: Omit<Expense, "id">) {
-  const response = await api.post("/api/expenses", data);
+export async function addExpense(data: Omit<Expense, "id">, idempotencyKey: string) {
+  const response = await api.post("/api/expenses", data, {
+    headers: { "Idempotency-Key": idempotencyKey },
+  });
   return response.data;
 }
 
