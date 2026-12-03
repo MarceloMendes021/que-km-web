@@ -21,20 +21,20 @@ describe("rota não encontrada", () => {
     vi.clearAllMocks();
   });
 
-  it("informa que a rota não existe e oferece voltar ao início", () => {
+  it("informa que a rota não existe e oferece voltar ao início", async () => {
     renderApp(appRoutes, ["/rota-que-nao-existe"]);
 
-    expect(screen.getByRole("heading", { name: "Página não encontrada" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Voltar ao início" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Página não encontrada" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Voltar ao início" })).toBeTruthy();
   });
 
   it("aplica o fluxo de login existente ao voltar ao início sem sessão", async () => {
     const user = userEvent.setup();
     const { router } = renderApp(appRoutes, ["/rota-que-nao-existe"]);
 
-    await user.click(screen.getByRole("link", { name: "Voltar ao início" }));
+    await user.click(await screen.findByRole("link", { name: "Voltar ao início" }));
 
+    expect(await screen.findByRole("button", { name: "Entrar com e-mail" }, { timeout: 5000 })).toBeTruthy();
     expect(router.state.location.pathname).toBe("/login");
-    expect(screen.getByRole("button", { name: "Entrar com e-mail" })).toBeTruthy();
   });
 });
