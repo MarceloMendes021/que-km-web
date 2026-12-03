@@ -5,7 +5,7 @@ export function validateOdometer(value: string): string | null {
 
   const number = parseFloat(value);
 
-  if (!Number.isFinite(number) || number <= 0) {
+  if (!Number.isFinite(number) || number < 0) {
     return "Informe um valor válido";
   }
 

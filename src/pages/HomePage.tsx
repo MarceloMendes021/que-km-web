@@ -8,7 +8,11 @@ import { getCurrentMonth, getCurrentMonthParam } from "@/shared/utils/getCurrent
 import { useWorkdayStore } from "@/features/workday/stores/useWorkdayStore";
 import { useQuery } from "@tanstack/react-query";
 import { getMonthlyInsights } from "@/services/insightsService";
+import { getActiveWorkday } from "@/services/workdayService";
 import { useUser } from "@clerk/clerk-react";
+import { useEffect } from "react";
+import { isTransientRequestError } from "@/services/apiClient";
+import { InlineRequestError } from "@/shared/components/InlineRequestError";
 
 function getGreeting(userName: string) {
   const hour = new Date().getHours();
@@ -24,17 +28,37 @@ export function HomePage() {
   const { user } = useUser();
   const userName = user?.firstName ?? "Motorista";
 
-  const { data } = useQuery({
+  const insightsQuery = useQuery({
     queryKey: ["insights"],
     queryFn: () => getMonthlyInsights(getCurrentMonthParam()),
   });
+  const data = insightsQuery.data;
 
-  const isActive = useWorkdayStore((s) => s.isActive);
+  const syncActiveWorkday = useWorkdayStore((s) => s.syncActiveWorkday);
+  const activeWorkdayQuery = useQuery({
+    queryKey: ["activeWorkday", user?.id],
+    queryFn: getActiveWorkday,
+    enabled: Boolean(user?.id),
+  });
+
+  useEffect(() => {
+    if (activeWorkdayQuery.isSuccess) syncActiveWorkday(activeWorkdayQuery.data);
+  }, [activeWorkdayQuery.data, activeWorkdayQuery.isSuccess, syncActiveWorkday]);
+
+  const isActive = activeWorkdayQuery.data?.status === "active";
   return (
     <main className="fixed inset-0 bg-(--background) pt-24 pb-28 text-(--text-primary)">
       <AppHeader />
       <section className="h-full overflow-hidden mt-4 px-4 space-y-4">
         <p className="text-lg font-semibold text-(--text-primary)">{getGreeting(userName)}</p>
+
+        {isTransientRequestError(insightsQuery.error) && (
+          <InlineRequestError
+            message="Não foi possível carregar o resumo do mês. Verifique sua conexão e tente novamente."
+            onRetry={() => void insightsQuery.refetch()}
+            isRetrying={insightsQuery.isFetching}
+          />
+        )}
 
         <MonthSummaryCard amount={data?.netProfit ?? 0} trend="positive" />
 
@@ -65,7 +89,14 @@ export function HomePage() {
           </div>
         </div>
 
-        <WorkdayActionButton workdayStarted={isActive} />
+        {isTransientRequestError(activeWorkdayQuery.error) && (
+          <InlineRequestError
+            message="Não foi possível carregar a jornada ativa. Verifique sua conexão e tente novamente."
+            onRetry={() => void activeWorkdayQuery.refetch()}
+            isRetrying={activeWorkdayQuery.isFetching}
+          />
+        )}
+        <WorkdayActionButton workdayStarted={isActive} disabled={activeWorkdayQuery.isLoading || activeWorkdayQuery.isError} />
       </section>
       <BottomTabBar />
     </main>

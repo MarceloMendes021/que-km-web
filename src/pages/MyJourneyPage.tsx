@@ -5,8 +5,10 @@ import { BottomTabBar } from "@/shared/layout/BottomTabBar";
 import { PageHeader } from "@/shared/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { useCurrencyInput } from "@/shared/hooks/useCurrencyInput";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getJourneyConfig, updateJourneyConfig, type JourneyConfigPayload, type FuelType } from "@/services/journeyConfigService";
+import { getProblemDetail, isTransientRequestError } from "@/services/apiClient";
+import { InlineRequestError } from "@/shared/components/InlineRequestError";
 
 const FUEL_OPTIONS: { value: FuelType; label: string }[] = [
   { value: "gasolina", label: "Gasolina" },
@@ -17,10 +19,12 @@ const FUEL_OPTIONS: { value: FuelType; label: string }[] = [
 ];
 
 export function MyJourneyPage() {
-  const { data: config, isLoading } = useQuery({
+  const queryClient = useQueryClient();
+  const configQuery = useQuery({
     queryKey: ["journeyConfig"],
     queryFn: getJourneyConfig,
   });
+  const { data: config, isLoading } = configQuery;
 
   const [localConfig, setLocalConfig] = useState<Partial<JourneyConfigPayload>>({});
   const [saved, setSaved] = useState(false);
@@ -35,13 +39,28 @@ export function MyJourneyPage() {
 
   const mutation = useMutation({
     mutationFn: (data: Partial<JourneyConfigPayload>) => updateJourneyConfig(data),
-    onSuccess: () => {
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["journeyConfig"] });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     },
   });
 
   if (isLoading) return <p className="text-center pt-40 text-(--text-secondary)">Carregando...</p>;
+  if (!config && configQuery.isError) {
+    return (
+      <main className="min-h-dvh bg-(--background) pt-24 pb-28 text-(--text-primary)">
+        <AppHeader />
+        <PageHeader title="Minha Jornada" subtitle="Configure seu veículo e metas" icon={<Car size={28} />} showBackButton={false} />
+        <section className="mt-4 px-4">
+          {isTransientRequestError(configQuery.error) ? (
+            <InlineRequestError message="Não foi possível carregar sua configuração. Verifique sua conexão e tente novamente." onRetry={() => void configQuery.refetch()} isRetrying={configQuery.isFetching} />
+          ) : <p role="alert" className="text-sm text-(--danger)">{getProblemDetail(configQuery.error) || "Não foi possível carregar sua configuração."}</p>}
+        </section>
+        <BottomTabBar />
+      </main>
+    );
+  }
   const merged = config
     ? { ...config, ...localConfig }
     : {
@@ -50,7 +69,7 @@ export function MyJourneyPage() {
         avgConsumption: 0,
         monthGoal: 0,
         plannedDays: 0,
-        minValuePerKm: 0,
+        minValuePerKm: null,
         ...localConfig,
       };
 
@@ -62,7 +81,7 @@ export function MyJourneyPage() {
         avg_consumption: merged.avgConsumption || 10,
         month_goal: parseFloat(monthGoalInput.rawValue) || 0,
         planned_days: merged.plannedDays || 22,
-        min_value_per_km: merged.minValuePerKm || 1.3,
+        min_value_per_km: merged.minValuePerKm || null,
       });
     } catch (error) {
       console.error("Erro ao salvar:", error);
@@ -75,6 +94,12 @@ export function MyJourneyPage() {
       <PageHeader title="Minha Jornada" subtitle="Configure seu veículo e metas" icon={<Car size={28} />} showBackButton={false} />
 
       <section className="mt-4 px-4 space-y-6">
+        {isTransientRequestError(mutation.error) && (
+          <InlineRequestError message="Não foi possível salvar sua configuração. Verifique sua conexão e tente novamente." onRetry={() => mutation.mutate(mutation.variables!)} isRetrying={mutation.isPending} />
+        )}
+        {mutation.isError && !isTransientRequestError(mutation.error) && getProblemDetail(mutation.error) && (
+          <p role="alert" className="text-sm text-(--danger)">{getProblemDetail(mutation.error)}</p>
+        )}
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-(--primary)/10">

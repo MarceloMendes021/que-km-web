@@ -1,5 +1,6 @@
 export type WorkdayHistory = {
   id: string;
+  version: number;
   date: string;
   initialOdometer: number;
   finalOdometer: number;
