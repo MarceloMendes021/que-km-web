@@ -7,21 +7,27 @@ import { PageHeader } from "@/shared/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { validateOdometer } from "@/features/workday/utils/validateOdometer";
 import { useWorkdayStore } from "@/features/workday/stores/useWorkdayStore";
-import { startWorkday } from "@/services/workdayService";
-import { useMutation } from "@tanstack/react-query";
+import { getActiveWorkday, startWorkday } from "@/services/workdayService";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useUser } from "@clerk/clerk-react";
+import { getProblemDetail, isTransientRequestError } from "@/services/apiClient";
+import { InlineRequestError } from "@/shared/components/InlineRequestError";
 
 export function WorkdayStartPage() {
   const navigate = useNavigate();
   const [odometer, setOdometer] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const setWorkdayId = useWorkdayStore((s) => s.setWorkdayId);
-  const activateWorkday = useWorkdayStore((s) => s.startWorkday);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [isRecovering, setIsRecovering] = useState(false);
+  const syncActiveWorkday = useWorkdayStore((s) => s.syncActiveWorkday);
+  const queryClient = useQueryClient();
+  const { user } = useUser();
 
   const mutation = useMutation({
     mutationFn: (odometer: number) => startWorkday(odometer),
     onSuccess: (data) => {
-      setWorkdayId(data.id);
-      activateWorkday(Number(odometer));
+      syncActiveWorkday(data);
+      queryClient.setQueryData(["activeWorkday", user?.id], data);
       navigate("/");
     },
   });
@@ -36,6 +42,31 @@ export function WorkdayStartPage() {
 
     setError(null);
     mutation.mutate(Number(odometer));
+  }
+
+  const hasTransientError = isTransientRequestError(mutation.error);
+  const apiError = hasTransientError ? undefined : getProblemDetail(mutation.error);
+
+  async function retryStart() {
+    if (mutation.variables === undefined) return;
+
+    setIsRecovering(true);
+    setRecoveryError(null);
+    try {
+      const activeWorkday = await getActiveWorkday();
+      if (activeWorkday?.status === "active") {
+        syncActiveWorkday(activeWorkday);
+        queryClient.setQueryData(["activeWorkday", user?.id], activeWorkday);
+        navigate("/");
+        return;
+      }
+
+      mutation.mutate(mutation.variables);
+    } catch {
+      setRecoveryError("Não foi possível confirmar o estado da jornada. Verifique sua conexão e tente novamente.");
+    } finally {
+      setIsRecovering(false);
+    }
   }
 
   return (
@@ -78,8 +109,16 @@ export function WorkdayStartPage() {
         </div>
 
         {error && <p className="text-sm text-(--danger)">{error}</p>}
+        {hasTransientError && (
+          <InlineRequestError
+            message={recoveryError || "Não foi possível iniciar a jornada. Verifique sua conexão e tente novamente."}
+            onRetry={retryStart}
+            isRetrying={isRecovering || mutation.isPending}
+          />
+        )}
+        {apiError && <p role="alert" className="text-sm text-(--danger)">{apiError}</p>}
 
-        <Button onClick={handleStart} className="w-full text-lg! h-14 rounded-xl bg-(--primary) font-semibold text-white hover:bg-(--primary)/90">
+        <Button disabled={mutation.isPending} onClick={handleStart} className="w-full text-lg! h-14 rounded-xl bg-(--primary) font-semibold text-white hover:bg-(--primary)/90">
           Iniciar Dia
         </Button>
       </section>

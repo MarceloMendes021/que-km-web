@@ -8,16 +8,6 @@ export type WorkdayHistory = {
   otherExpenses: number;
 };
 
-export function calculateWorkdayMetrics(workday: WorkdayHistory) {
-  const kmDriven = workday.finalOdometer - workday.initialOdometer;
-  const totalEarnings = Object.values(workday.earnings).reduce((sum, v) => sum + v, 0);
-  const totalExpenses = workday.fuel + workday.otherExpenses;
-  const netProfit = totalEarnings - totalExpenses;
-  const earningsPerKm = kmDriven > 0 ? totalEarnings / kmDriven : 0;
-
-  return { kmDriven, totalEarnings, totalExpenses, netProfit, earningsPerKm };
-}
-
 export const historyMock: WorkdayHistory[] = [
   {
     id: "1",

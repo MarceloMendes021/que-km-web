@@ -5,22 +5,15 @@ import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { useEffect } from "react";
 import { useWorkdayStore } from "@/features/workday/stores/useWorkdayStore";
+import { calculateWorkdayMetrics } from "@/features/history/utils/historyUtils";
+import type { FinishWorkdayResponse } from "@/services/workdayService";
+import { useQueryClient } from "@tanstack/react-query";
+import { useUser } from "@clerk/clerk-react";
 
 type ResultCardProps = {
   label: string;
   value: string;
   variant?: "positive" | "danger" | "default";
-};
-
-type WorkdayResult = {
-  earnings_uber: number;
-  earnings_99: number;
-  earnings_particular: number;
-  expenses_fuel: number;
-  expenses_other: number;
-  expenses_food: number;
-  end_odometer: number;
-  start_odometer: number;
 };
 
 function ResultCard({ label, value, variant = "default" }: ResultCardProps) {
@@ -47,7 +40,9 @@ export function WorkdayResultPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const finishWorkday = useWorkdayStore((s) => s.finishWorkday);
-  const result = location.state?.result as WorkdayResult | undefined;
+  const queryClient = useQueryClient();
+  const { user } = useUser();
+  const result = location.state?.result as FinishWorkdayResponse | undefined;
 
   useEffect(() => {
     window.history.pushState(null, "", window.location.href);
@@ -65,26 +60,41 @@ export function WorkdayResultPage() {
     return null;
   }
 
-  const totalEarnings = Number(result.earnings_uber) + Number(result.earnings_99) + Number(result.earnings_particular);
-  const totalExpenses = Number(result.expenses_fuel ?? 0) + Number(result.expenses_food ?? 0) + Number(result.expenses_other ?? 0);
-  const netProfit = totalEarnings - totalExpenses;
-  const kmDriven = Number(result.end_odometer) - Number(result.start_odometer);
-  const earningsPerKm = kmDriven > 0 ? totalEarnings / kmDriven : 0;
+  const workday = result.workday;
+  const workdayMetrics = calculateWorkdayMetrics({
+    id: workday.id,
+    version: workday.version,
+    date: workday.date,
+    initialOdometer: Number(workday.start_odometer),
+    finalOdometer: Number(workday.end_odometer),
+    earnings: {
+      uber: Number(workday.earnings_uber),
+      "99": Number(workday.earnings_99),
+      particular: Number(workday.earnings_particular),
+    },
+    fuel: Number(workday.expenses_fuel ?? 0),
+    food: Number(workday.expenses_food ?? 0),
+    otherExpenses: Number(workday.expenses_other ?? 0),
+  });
+  const { totalExpenses, netProfit } = workdayMetrics;
+  const dailyEarnings = Number(result.daySummary.grossEarnings);
+  const dailyKm = Number(result.daySummary.totalKm);
+  const earningsPerKm = result.daySummary.earningsPerKm === null ? null : Number(result.daySummary.earningsPerKm);
+  const goalReached = result.daySummary.goalReached;
   const isProfit = netProfit > 0;
   const isNeutral = netProfit === 0;
 
   const config = {
-    icon: isNeutral ? (
+    icon: goalReached === null ? (
       <Minus size={32} className="text-yellow-400" />
-    ) : isProfit ? (
+    ) : goalReached ? (
       <TrendingUp size={32} className="text-(--secondary)" />
     ) : (
       <TrendingDown size={32} className="text-(--danger)" />
     ),
-    iconBg: isNeutral ? "bg-yellow-400/10" : isProfit ? "bg-(--secondary)/10" : "bg-(--danger)/10",
-    label: isNeutral ? "Dia neutro" : isProfit ? "Valeu a pena!" : "Dia no prejuízo",
-    labelColor: isNeutral ? "text-yellow-400" : isProfit ? "text-(--secondary)" : "text-(--danger)",
-    profitColor: isNeutral ? "text-yellow-400" : isProfit ? "text-(--secondary)" : "text-(--danger)",
+    iconBg: goalReached === null ? "bg-yellow-400/10" : goalReached ? "bg-(--secondary)/10" : "bg-(--danger)/10",
+    label: goalReached === true ? "Meta diária atingida" : goalReached === false ? "Meta diária não atingida" : "Jornada concluída",
+    labelColor: goalReached === null ? "text-yellow-400" : goalReached ? "text-(--secondary)" : "text-(--danger)",
   };
 
   return (
@@ -97,20 +107,20 @@ export function WorkdayResultPage() {
       >
         <div className={`flex h-20 w-20 items-center justify-center rounded-full ${config.iconBg}`}>{config.icon}</div>
         <p className={`text-2xl font-bold ${config.labelColor}`}>{config.label}</p>
-        <p className="text-sm text-(--text-secondary)">Resumo do seu dia</p>
+        <p className="text-sm text-(--text-secondary)">Resumo acumulado do dia</p>
       </motion.div>
 
       <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: "easeOut" as const, delay: 0.15 }} className="space-y-3">
         <div className="rounded-(--radius-card) border border-(--border) bg-(--surface) px-6 py-5">
-          <p className="text-sm text-(--text-secondary)">Lucro líquido</p>
-          <p className={`mt-1 text-4xl font-bold ${config.profitColor}`}>{formatCurrency(netProfit)}</p>
+          <p className="text-sm text-(--text-secondary)">Faturamento acumulado no dia</p>
+          <p className="mt-1 text-4xl font-bold text-(--secondary)">{formatCurrency(dailyEarnings)}</p>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <ResultCard label="Faturamento" value={formatCurrency(totalEarnings)} variant="positive" />
-          <ResultCard label="Despesas" value={formatCurrency(totalExpenses)} variant="danger" />
-          <ResultCard label="KM rodados" value={`${kmDriven.toFixed(0)} km`} />
-          <ResultCard label="Ganho por km" value={`R$ ${earningsPerKm.toFixed(2)}`} />
+          <ResultCard label="Lucro desta jornada" value={formatCurrency(netProfit)} variant={isNeutral ? "default" : isProfit ? "positive" : "danger"} />
+          <ResultCard label="Despesas desta jornada" value={formatCurrency(totalExpenses)} variant="danger" />
+          <ResultCard label="KM acumulados no dia" value={`${dailyKm.toFixed(0)} km`} />
+          <ResultCard label="Ganho por km no dia" value={earningsPerKm === null ? "—" : `R$ ${earningsPerKm.toFixed(2)}`} />
         </div>
       </motion.div>
 
@@ -118,6 +128,8 @@ export function WorkdayResultPage() {
         <Button
           onClick={() => {
             finishWorkday();
+            queryClient.setQueryData(["activeWorkday", user?.id], null);
+            void queryClient.invalidateQueries({ queryKey: ["insights"] });
             navigate("/");
           }}
           className="w-full h-14 rounded-xl bg-(--primary) text-lg! font-semibold text-white hover:bg-(--primary)/90"

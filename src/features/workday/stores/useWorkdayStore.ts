@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { RideThresholds } from "@/features/tools/km-calculator/utils/calculateRideValue";
+import type { WorkdayRecord } from "@/services/workdayService";
 
 interface WorkdayStore {
   isActive: boolean;
@@ -9,6 +10,7 @@ interface WorkdayStore {
   thresholds: RideThresholds;
   workdayId: string | null;
   setWorkdayId: (id: string) => void;
+  syncActiveWorkday: (workday: WorkdayRecord | null) => void;
 
   startWorkday: (odometer: number) => void;
   finishWorkday: () => void;
@@ -32,6 +34,18 @@ export const useWorkdayStore = create<WorkdayStore>()(
         }),
 
       setWorkdayId: (id) => set({ workdayId: id }),
+
+      syncActiveWorkday: (workday) => set(workday ? {
+        isActive: workday.status === "active",
+        workdayId: workday.id,
+        startOdometer: Number(workday.start_odometer),
+        startTime: null,
+      } : {
+        isActive: false,
+        workdayId: null,
+        startOdometer: null,
+        startTime: null,
+      }),
 
       finishWorkday: () =>
         set({

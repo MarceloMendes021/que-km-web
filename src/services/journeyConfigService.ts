@@ -8,7 +8,7 @@ export interface JourneyConfigPayload {
   avg_consumption?: number;
   month_goal?: number;
   planned_days?: number;
-  min_value_per_km?: number;
+  min_value_per_km?: number | null;
 }
 
 export async function updateJourneyConfig(data: JourneyConfigPayload) {
@@ -25,6 +25,6 @@ export async function getJourneyConfig() {
     avgConsumption: data.avg_consumption,
     monthGoal: data.month_goal,
     plannedDays: data.planned_days,
-    minValuePerKm: data.min_value_per_km,
+    minValuePerKm: data.min_value_per_km == null ? null : Number(data.min_value_per_km),
   };
 }

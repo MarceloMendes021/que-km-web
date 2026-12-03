@@ -7,6 +7,7 @@ App mobile-first para motoristas de aplicativo saberem, no fim do dia, se a jorn
 [Abrir o App](https://que-km-web.vercel.app) · [Repositório da API](https://github.com/MarceloMendes021/que-km-api) · [Reportar Bug](https://github.com/MarceloMendes021/que-km-web/issues)
 
 ![Deploy](https://img.shields.io/badge/deploy-vercel-black?style=flat-square&logo=vercel)
+![Web CI](https://github.com/MarceloMendes021/que-km-web/actions/workflows/ci.yml/badge.svg?branch=develop)
 ![TypeScript](https://img.shields.io/badge/typescript-5.9-007ACC?style=flat-square&logo=typescript)
 ![React](https://img.shields.io/badge/react-19-61DAFB?style=flat-square&logo=react&logoColor=black)
 
@@ -53,6 +54,7 @@ Funciona como PWA instalável, orientação retrato, sem precisar de loja de app
 - Lança ganhos separados por plataforma (Uber, 99, particular)
 - Registra despesas por categoria e forma de pagamento
 - Calcula valor ganho por KM rodado com avaliação da corrida
+- Permite editar e excluir jornadas pelo histórico, com confirmação para exclusão
 - Histórico de jornadas navegável por mês
 - Insights financeiros mensais com gráficos
 - Perfil com configuração de metas e veículo
@@ -196,7 +198,7 @@ src/
 
 Antes de rodar o projeto, você precisa ter:
 
-- [Node.js](https://nodejs.org) v18 ou superior
+- [Node.js](https://nodejs.org) v22 (versão usada no CI)
 - [npm](https://npmjs.com) (já vem com o Node)
 - A API (`que-km-api`) rodando localmente ou acessível via URL
 - Uma conta no [Clerk](https://clerk.com) com um aplicativo criado
@@ -259,7 +261,12 @@ Para funcionar completamente, a API precisa estar rodando em paralelo. Veja as i
 npm run build     # Build de produção (tsc + vite build)
 npm run preview   # Visualiza a build localmente antes do deploy
 npm run lint      # Roda o ESLint
+npm test          # Executa os testes automatizados
 ```
+
+A suíte automatizada cobre validações de jornadas, recuperação de operações após falhas de rede, repetição segura de criação de despesas, estados de erro das páginas e rotas inexistentes. Execute `npm test` localmente para ver o resultado detalhado.
+
+O workflow público **Web CI** executa `npm ci`, `npm test`, `npm run lint` e `npm run build` em cada push para `develop` e Pull Request para `main`. O selo **Web CI** no início deste README mostra o estado mais recente da branch; os resultados e a saída de cada teste ficam disponíveis em **Actions → Web CI** no GitHub.
 
 ---
 

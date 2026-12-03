@@ -7,6 +7,8 @@ import { useCurrencyInput } from "@/shared/hooks/useCurrencyInput";
 import { updateJourneyConfig } from "@/services/journeyConfigService";
 import { useMutation } from "@tanstack/react-query";
 import type { FuelType } from "@/services/journeyConfigService";
+import { getProblemDetail, isTransientRequestError } from "@/services/apiClient";
+import { InlineRequestError } from "@/shared/components/InlineRequestError";
 
 const FUEL_OPTIONS: { value: FuelType; label: string }[] = [
   { value: "gasolina", label: "Gasolina" },
@@ -269,6 +271,14 @@ export function OnboardingPage() {
         </AnimatePresence>
 
         <div className="mt-8">
+          {isTransientRequestError(mutation.error) && (
+            <div className="mb-4">
+              <InlineRequestError message="Não foi possível salvar sua configuração. Verifique sua conexão e tente novamente." onRetry={() => mutation.mutate(mutation.variables!)} isRetrying={mutation.isPending} />
+            </div>
+          )}
+          {mutation.isError && !isTransientRequestError(mutation.error) && getProblemDetail(mutation.error) && (
+            <p role="alert" className="mb-4 text-sm text-(--danger)">{getProblemDetail(mutation.error)}</p>
+          )}
           <Button
             type="button"
             onClick={handleNext}

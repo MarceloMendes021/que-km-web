@@ -10,6 +10,8 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { useQuery } from "@tanstack/react-query";
 import { getExpenses, CATEGORY_CONFIG, type Expense } from "@/services/expensesService";
 import { getRecentMonths } from "@/shared/utils/getRecentMonths";
+import { isTransientRequestError } from "@/services/apiClient";
+import { InlineRequestError } from "@/shared/components/InlineRequestError";
 
 const MONTHS = getRecentMonths();
 
@@ -30,10 +32,11 @@ export function ExpensesPage() {
   const [selectedMonth, setSelectedMonth] = useState(MONTHS[0].value);
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const { data: filteredExpenses = [] } = useQuery({
+  const expensesQuery = useQuery({
     queryKey: ["expenses", selectedMonth],
     queryFn: () => getExpenses(selectedMonth),
   });
+  const filteredExpenses = expensesQuery.data ?? [];
   const chartData = groupByCategory(filteredExpenses);
   const totalExpenses = filteredExpenses.reduce((sum: number, e: Expense) => sum + Number(e.amount), 0);
 
@@ -44,6 +47,14 @@ export function ExpensesPage() {
       <PageHeader title="Despesas" subtitle="Mantenha seus gastos sob controle" icon={<Wallet size={28} />} showBackButton={false} />
 
       <section className="mt-2 px-4 space-y-6">
+        {isTransientRequestError(expensesQuery.error) && (
+          <InlineRequestError
+            message="Não foi possível carregar as despesas. Verifique sua conexão e tente novamente."
+            onRetry={() => void expensesQuery.refetch()}
+            isRetrying={expensesQuery.isFetching}
+          />
+        )}
+
         <div className="flex items-center justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

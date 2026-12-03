@@ -10,11 +10,17 @@ import { useCurrencyInput } from "@/shared/hooks/useCurrencyInput";
 import { validateWorkdayFinish, type WorkdayFinishData } from "@/features/workday/utils/validateWorkdayFinish";
 import { useWorkdayStore } from "@/features/workday/stores/useWorkdayStore";
 import { useMutation } from "@tanstack/react-query";
-import { finishWorkday } from "@/services/workdayService";
+import { finishWorkday, getWorkdayDetail } from "@/services/workdayService";
+import axios from "axios";
+import { getProblemDetail, isTransientRequestError } from "@/services/apiClient";
+import { InlineRequestError } from "@/shared/components/InlineRequestError";
 
 export function WorkdayFinishPage() {
   const navigate = useNavigate();
   const workdayId = useWorkdayStore((s) => s.workdayId);
+  const startOdometer = useWorkdayStore((s) => s.startOdometer);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [isRecovering, setIsRecovering] = useState(false);
 
   const mutation = useMutation({
     mutationFn: (data: Parameters<typeof finishWorkday>[1]) => finishWorkday(workdayId as string, data),
@@ -58,7 +64,7 @@ export function WorkdayFinishPage() {
       otherExpenses: String(parseFloat(foodInput.rawValue || "0") + parseFloat(otherExpensesInput.rawValue || "0")),
     };
 
-    const validationErrors = validateWorkdayFinish(data);
+    const validationErrors = validateWorkdayFinish(data, startOdometer);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
@@ -73,6 +79,35 @@ export function WorkdayFinishPage() {
       expenses_food: parseFloat(foodInput.rawValue || "0"),
       expenses_other: parseFloat(otherExpensesInput.rawValue || "0"),
     });
+  }
+
+  const hasTransientError = isTransientRequestError(mutation.error);
+  const apiError = hasTransientError ? undefined : getProblemDetail(mutation.error);
+
+  async function retryFinish() {
+    if (mutation.variables === undefined) return;
+
+    setIsRecovering(true);
+    setRecoveryError(null);
+    try {
+      const completed = await getWorkdayDetail(workdayId as string);
+      navigate("/workday/result", {
+        state: {
+          result: {
+            workday: completed.workday,
+            daySummary: completed.daySummary,
+          },
+        },
+      });
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        mutation.mutate(mutation.variables);
+      } else {
+        setRecoveryError("Não foi possível confirmar o estado da jornada. Verifique sua conexão e tente novamente.");
+      }
+    } finally {
+      setIsRecovering(false);
+    }
   }
 
   return (
@@ -232,9 +267,17 @@ export function WorkdayFinishPage() {
           </div>
         </div>
 
-        <Button onClick={handleFinish} className="w-full text-lg! h-14 rounded-xl bg-(--danger) font-semibold text-white hover:bg-(--danger)/90">
+        <Button disabled={mutation.isPending} onClick={handleFinish} className="w-full text-lg! h-14 rounded-xl bg-(--danger) font-semibold text-white hover:bg-(--danger)/90">
           Ver Resultado do Dia
         </Button>
+        {hasTransientError && (
+          <InlineRequestError
+            message={recoveryError || "Não foi possível encerrar a jornada. Verifique sua conexão e tente novamente."}
+            onRetry={retryFinish}
+            isRetrying={isRecovering || mutation.isPending}
+          />
+        )}
+        {apiError && <p role="alert" className="text-sm text-(--danger)">{apiError}</p>}
       </section>
 
       <BottomTabBar />
