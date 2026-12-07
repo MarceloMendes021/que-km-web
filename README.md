@@ -272,7 +272,7 @@ O workflow público **Web CI** executa `npm ci`, `npm test`, `npm run lint` e `n
 
 ## Como Funciona a Autenticação
 
-O `apiClient.ts` intercepta toda requisição antes de enviá-la e busca o token da sessão via `window.Clerk.session.getToken()`. O token é enviado no header `Authorization: Bearer <token>`. Se a API retornar 401, o interceptor redireciona para `/login` automaticamente.
+O `apiClient.ts` intercepta toda requisição antes de enviá-la e busca o token da sessão via `window.Clerk.session.getToken()`. O token é enviado no header `Authorization: Bearer <token>`. Se a API retornar 401 e o Clerk não tiver um usuário autenticado, o interceptor redireciona para `/login`. Com uma sessão ativa, o interceptor não redireciona; o erro é devolvido à tela que iniciou a requisição.
 
 Rotas privadas são protegidas pelo `ProtectedRoute`. Ele usa `useAuth()` do Clerk e, se `isSignedIn` for falso após o carregamento, redireciona para `/login`.
 
