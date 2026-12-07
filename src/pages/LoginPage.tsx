@@ -1,6 +1,6 @@
-import { useSignIn } from "@clerk/clerk-react";
+import { useAuth, useSignIn } from "@clerk/clerk-react";
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Navigate, useNavigate, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Eye, EyeOff, Mail, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,29 @@ const CLERK_ERRORS: Record<string, string> = {
   "is invalid": "E-mail inválido.",
 };
 
+function getGoogleLoginErrorMessage(error: unknown): string {
+  const clerkError = (error && typeof error === "object" ? error : {}) as {
+    status?: number;
+    response?: { status?: number };
+    errors?: Array<{ code?: string }>;
+  };
+  const code = Array.isArray(clerkError.errors) ? clerkError.errors[0]?.code : undefined;
+  const status = clerkError.status ?? clerkError.response?.status;
+
+  if (code === "session_exists") {
+    return "Sua conta já está conectada. Atualize a página para continuar.";
+  }
+
+  if (status === 429) {
+    return "Muitas tentativas de login. Aguarde alguns minutos e tente novamente.";
+  }
+
+  return "Não foi possível iniciar o login com Google. Tente novamente.";
+}
+
 export function LoginPage() {
   const navigate = useNavigate();
+  const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
   const { signIn, isLoaded, setActive } = useSignIn();
 
   const [showEmailForm, setShowEmailForm] = useState(false);
@@ -22,6 +43,8 @@ export function LoginPage() {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  if (!isAuthLoaded) return null;
+  if (isSignedIn) return <Navigate to="/" replace />;
   if (!isLoaded || !signIn) return null;
 
   function handleChange(field: "email" | "password", value: string) {
@@ -50,12 +73,22 @@ export function LoginPage() {
     }
   }
 
-  function handleSocialLoginGoogle() {
-    signIn!.authenticateWithRedirect({
-      strategy: "oauth_google",
-      redirectUrl: "/sso-callback",
-      redirectUrlComplete: "/",
-    });
+  async function handleSocialLoginGoogle() {
+    if (isSubmitting) return;
+
+    try {
+      setError("");
+      setIsSubmitting(true);
+      await signIn!.authenticateWithRedirect({
+        strategy: "oauth_google",
+        redirectUrl: "/sso-callback",
+        redirectUrlComplete: "/",
+      });
+    } catch (err: unknown) {
+      setError(getGoogleLoginErrorMessage(err));
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function handleSocialLoginApple() {
@@ -85,6 +118,7 @@ export function LoginPage() {
             <Button
               type="button"
               onClick={handleSocialLoginGoogle}
+              disabled={isSubmitting}
               className="flex h-14 w-full items-center justify-center gap-3 rounded-xl border border-(--border) bg-(--surface) text-sm font-medium text-(--text-primary) hover:bg-(--surface)/80"
             >
               <img className="h-5 w-5" src="/icons/google-icon.svg" alt="Google" />
@@ -139,7 +173,7 @@ export function LoginPage() {
               )}
             </AnimatePresence>
 
-            {error && <p className="pl-1 text-xs text-(--danger)">{error}</p>}
+            {error && <p role="alert" className="pl-1 text-xs text-(--danger)">{error}</p>}
 
             <Button
               type="button"
