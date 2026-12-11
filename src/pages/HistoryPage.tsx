@@ -15,6 +15,7 @@ import axios from "axios";
 import { getProblemDetail, isTransientRequestError } from "@/services/apiClient";
 import { InlineRequestError } from "@/shared/components/InlineRequestError";
 import { validateWorkdayEdit } from "@/features/history/utils/validateWorkdayEdit";
+import { DatePicker } from "@/shared/components/DatePicker";
 
 const MONTHS = getRecentMonths();
 
@@ -113,10 +114,10 @@ function EditWorkdayModal({ workday, onClose }: { workday: WorkdayHistory; onClo
 
         {detail && (
           <div className="space-y-3">
-            <label className="flex items-center justify-between text-sm text-(--text-secondary)">
-              Data da jornada
-              <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="rounded-lg border border-(--border) bg-(--background) px-2 py-2 text-(--text-primary)" />
-            </label>
+            <div className="space-y-1">
+              <p className="text-sm text-(--text-secondary)">Data da jornada</p>
+              <DatePicker value={date} onChange={setDate} />
+            </div>
             <label className="flex items-center justify-between text-sm text-(--text-secondary)">
               Hodômetro inicial
               <input type="number" min="0" value={startOdometer} onChange={(event) => setStartOdometer(event.target.value)} className="w-28 rounded-lg border border-(--border) bg-(--background) px-2 py-2 text-right text-(--text-primary)" />

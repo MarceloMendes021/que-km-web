@@ -27,9 +27,14 @@ export function isTransientRequestError(error: unknown): boolean {
   return status === 408 || status === 429 || status >= 500;
 }
 
+export function shouldRedirectToLogin(status: number | undefined, isSignedIn: boolean): boolean {
+  return status === 401 && !isSignedIn;
+}
+
 declare global {
   interface Window {
     Clerk?: {
+      user?: { id?: string };
       session?: {
         getToken: () => Promise<string | null>;
       };
@@ -54,7 +59,7 @@ instance.interceptors.request.use(async (config) => {
 instance.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (shouldRedirectToLogin(error.response?.status, Boolean(window.Clerk?.user))) {
       window.location.href = "/login";
     }
 

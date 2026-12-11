@@ -42,11 +42,17 @@ Funciona como PWA instalável, orientação retrato, sem precisar de loja de app
 </div>
 ---
 
-## Diagrama de Fluxo
+## Fluxo principal de uso
+
+O fluxo resume a jornada da pessoa no app, da autenticação ao encerramento da sessão.
 
 <div align="center">
-  <img src="docs/diagrama-fluxo.png" width="600" />
+  <img src="docs/diagrama-fluxo.svg" alt="Fluxo principal de uso do Que KM é esse?" width="600" />
 </div>
+
+## Arquitetura do sistema
+
+Para ver como a aplicação Web, o Clerk, a API e o PostgreSQL se integram, consulte o [diagrama C4 de containers no README da API](https://github.com/MarceloMendes021/que-km-api#arquitetura-do-sistema).
 
 ## Funcionalidades
 
@@ -90,7 +96,8 @@ src/
 │   ├── providers/
 │   │   └── AppProviders.tsx        # ClerkProvider, QueryClientProvider e demais wrappers
 │   ├── router/
-│   │   └── AppRouter.tsx           # Definição de todas as rotas com createBrowserRouter
+│   │   ├── AppRouter.tsx           # Cria o router com createBrowserRouter
+│   │   └── routes.tsx              # Rotas públicas, privadas, erro e página não encontrada
 │   └── ProtectedRoute.tsx          # Verifica sessão do Clerk; redireciona para /login se necessário
 │
 ├── pages/                          # Uma página por rota da aplicação
@@ -109,7 +116,9 @@ src/
 │   ├── KmCalculatorPage.tsx
 │   ├── ProfilePage.tsx
 │   ├── MyJourneyPage.tsx
-│   └── HelpPage.tsx
+│   ├── HelpPage.tsx
+│   ├── AppErrorPage.tsx
+│   └── NotFoundPage.tsx
 │
 ├── features/                       # Lógica organizada por domínio
 │   ├── workday/
@@ -272,7 +281,7 @@ O workflow público **Web CI** executa `npm ci`, `npm test`, `npm run lint` e `n
 
 ## Como Funciona a Autenticação
 
-O `apiClient.ts` intercepta toda requisição antes de enviá-la e busca o token da sessão via `window.Clerk.session.getToken()`. O token é enviado no header `Authorization: Bearer <token>`. Se a API retornar 401, o interceptor redireciona para `/login` automaticamente.
+O `apiClient.ts` intercepta toda requisição antes de enviá-la e busca o token da sessão via `window.Clerk.session.getToken()`. O token é enviado no header `Authorization: Bearer <token>`. Se a API retornar 401 e o Clerk não tiver um usuário autenticado, o interceptor redireciona para `/login`. Com uma sessão ativa, o interceptor não redireciona; o erro é devolvido à tela que iniciou a requisição.
 
 Rotas privadas são protegidas pelo `ProtectedRoute`. Ele usa `useAuth()` do Clerk e, se `isSignedIn` for falso após o carregamento, redireciona para `/login`.
 
