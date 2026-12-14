@@ -7,7 +7,7 @@ App mobile-first para motoristas de aplicativo saberem, no fim do dia, se a jorn
 [Abrir o App](https://que-km-web.vercel.app) · [Repositório da API](https://github.com/MarceloMendes021/que-km-api) · [Reportar Bug](https://github.com/MarceloMendes021/que-km-web/issues)
 
 ![Deploy](https://img.shields.io/badge/deploy-vercel-black?style=flat-square&logo=vercel)
-![Web CI](https://github.com/MarceloMendes021/que-km-web/actions/workflows/ci.yml/badge.svg?branch=develop)
+[![Web CI](https://github.com/MarceloMendes021/que-km-web/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/MarceloMendes021/que-km-web/actions/workflows/ci.yml?query=branch%3Adevelop)
 ![TypeScript](https://img.shields.io/badge/typescript-5.9-007ACC?style=flat-square&logo=typescript)
 ![React](https://img.shields.io/badge/react-19-61DAFB?style=flat-square&logo=react&logoColor=black)
 
@@ -28,17 +28,17 @@ Funciona como PWA instalável, orientação retrato, sem precisar de loja de app
 ## Preview
 
 <div align="center">
-  <img src="docs/mockup-login.png" width="350" />
-  <img src="docs/mockup-home.png" width="350" />
+  <img src="docs/mockup-login.png" alt="Tela de login do Que KM é Esse?" width="350" />
+  <img src="docs/mockup-home.png" alt="Tela inicial com resumo da jornada" width="350" />
 </div>
 
 <div align="center">
-  <img src="docs/mockup-result.png" width="350" />
-  <img src="docs/mockup-expenses.png" width="350" />
+  <img src="docs/mockup-result.png" alt="Resultado financeiro de uma jornada" width="350" />
+  <img src="docs/mockup-expenses.png" alt="Tela de despesas" width="350" />
 </div>
 
 <div align="center">
-  <img src="docs/mockup-despesas-insights.png" width="600" />
+  <img src="docs/mockup-despesas-insights.png" alt="Tela de despesas e insights financeiros" width="600" />
 </div>
 ---
 
@@ -200,6 +200,7 @@ src/
 | `/km-calculator`   | privado | Calculadora de valor por KM                 |
 | `/profile`         | privado | Perfil e metas                              |
 | `/my-journey`      | privado | Configuração do veículo e jornada           |
+| `*`                | público | Página para rotas não encontradas (404)      |
 
 ---
 
@@ -240,9 +241,9 @@ cp .env.example .env
 Abra o `.env` e preencha:
 
 ```env
-# Chave pública do Clerk — pode ser exposta no client
+# Chave pública da instância Clerk Development — pode ser exposta no client
 # Onde encontrar: dashboard.clerk.com > seu app > API Keys > Publishable key
-VITE_CLERK_PUBLISHABLE_KEY=pk_live_...
+VITE_CLERK_PUBLISHABLE_KEY=pk_test_your_key_here
 
 # URL base da API backend
 # Em desenvolvimento, aponta para o servidor local
@@ -274,6 +275,8 @@ npm test          # Executa os testes automatizados
 ```
 
 A suíte automatizada cobre validações de jornadas, recuperação de operações após falhas de rede, repetição segura de criação de despesas, estados de erro das páginas e rotas inexistentes. Execute `npm test` localmente para ver o resultado detalhado.
+
+Os testes ficam organizados por camada e área: `tests/app/router` cobre o roteamento e páginas de erro; `tests/pages` cobre os fluxos das telas; `tests/services` verifica a comunicação com a API; `tests/shared` cobre componentes compartilhados; e `tests/helpers` contém utilitários de renderização.
 
 O workflow público **Web CI** executa `npm ci`, `npm test`, `npm run lint` e `npm run build` em cada push para `develop` e Pull Request para `main`. O selo **Web CI** no início deste README mostra o estado mais recente da branch; os resultados e a saída de cada teste ficam disponíveis em **Actions → Web CI** no GitHub.
 
